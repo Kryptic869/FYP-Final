@@ -1,0 +1,27 @@
+name: GitHub Issue creation to Trello Card creation
+
+on:
+  issues:
+    types: [opened, edited] # Trigger on issue creation and updates
+
+jobs:
+  syncing_with_trello_cards:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send GitHub Issue to Middleware
+        if: github.event.action == 'opened'
+        run: |
+          PAYLOAD=$(jq -n \
+            --arg name "${{ github.event.issue.title }}" \
+            --arg description "${{ github.event.issue.body }}" \
+            --arg issue_url "${{ github.event.issue.html_url }}" \
+            '{name: $name, description: $description, labels: [], github_issue_url: $issue_url}')
+
+          curl -X POST "https://bf4b-46-11-20-120.ngrok-free.app/trello/card" \
+            -H "Content-Type: application/json" \
+            -H "user-id: ${{ secrets.TRELLO_USER_ID }}" \
+            --data-raw "$PAYLOAD"
+
+      - name: Update Trello Card on GitHub Issue Update
+        if: github.event.action == 'edited'
+        run: |
